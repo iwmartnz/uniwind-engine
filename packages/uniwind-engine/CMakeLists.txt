@@ -76,6 +76,15 @@ if(UNIWIND_BUILD_TESTS)
     endif()
     add_test(NAME UniwindEngineTests COMMAND uniwind_engine_tests)
 
+    add_executable(uniwind_reliability_tests
+        cpp/tests/ReliabilityTests.cpp
+    )
+    target_link_libraries(uniwind_reliability_tests PRIVATE uniwind_engine)
+    if(UNIWIND_ENABLE_PCH)
+        target_precompile_headers(uniwind_reliability_tests REUSE_FROM uniwind_engine)
+    endif()
+    add_test(NAME UniwindReliabilityTests COMMAND uniwind_reliability_tests)
+
     add_executable(uniwind_engine_bench
         cpp/tests/EngineBenchmarks.cpp
     )

@@ -29,8 +29,7 @@ struct EvalResult {
 // styles, and CSS variables natively in C++.
 class StyleCompiler {
 public:
-    explicit StyleCompiler(StringInterner& interner, VariableStore& vars)
-        : interner_(interner), vars_(vars) {}
+    explicit StyleCompiler(StringInterner& interner, VariableStore& vars);
 
     void registerRule(StyleRuleIR rule);
     void registerDefaultRule(ComponentType type, StyleRuleIR rule);
@@ -72,15 +71,25 @@ private:
 
     void applyRuleEntries(
         const StyleRuleIR& rule,
+        bool isDefaultRule,
         std::vector<RankedEntry>& scratch
     ) const;
+
+    void postProcessRNStyles(ResolvedStyleList& props) const;
 
     StringInterner& interner_;
     VariableStore& vars_;
 
+    // Pre-interned RN prop IDs for zero-allocation post-processing & Yoga safety
+    SymbolId propLineHeight_ = kInvalidSymbol;
+    SymbolId propFontSize_ = kInvalidSymbol;
+    SymbolId propOpacity_ = kInvalidSymbol;
+    SymbolId propBorderStyle_ = kInvalidSymbol;
+    SymbolId propBorderColor_ = kInvalidSymbol;
+
     // Direct-indexed by SymbolId for O(1) lookup without hashing
     std::vector<std::vector<StyleRuleIR>> rulesByClass_;
-    // Default component styles (lowest cascade rank)
+    // Default component styles (lowest cascade rank = 0)
     std::array<std::vector<StyleRuleIR>, 32> defaultRulesByComponent_{};
 
     // Thread-local-like reusable scratch buffer to avoid heap allocations per node

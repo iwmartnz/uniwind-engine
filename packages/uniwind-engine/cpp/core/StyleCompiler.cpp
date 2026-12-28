@@ -12,6 +12,15 @@ inline uint64_t mixHash(uint64_t h, uint64_t v) noexcept {
 
 } // namespace
 
+StyleCompiler::StyleCompiler(StringInterner& interner, VariableStore& vars)
+    : interner_(interner),
+      vars_(vars),
+      propLineHeight_(interner.intern("lineHeight")),
+      propFontSize_(interner.intern("fontSize")),
+      propOpacity_(interner.intern("opacity")),
+      propBorderStyle_(interner.intern("borderStyle")),
+      propBorderColor_(interner.intern("borderColor")) {}
+
 void StyleCompiler::registerRule(StyleRuleIR rule) {
     if (rule.classId == kInvalidSymbol) {
         return;
@@ -29,7 +38,7 @@ void StyleCompiler::registerDefaultRule(ComponentType type, StyleRuleIR rule) {
     if (idx >= defaultRulesByComponent_.size()) {
         return;
     }
-    // Default component styles always sit at lowest cascade priority so className wins
+    // Default component styles always sit at rank 0 so any className rule (>= 1) cleanly wins
     rule.complexity = 0;
     defaultRulesByComponent_[idx].push_back(std::move(rule));
     ++totalRules_;
@@ -114,10 +123,17 @@ bool StyleCompiler::matchesRule(
 
 void StyleCompiler::applyRuleEntries(
     const StyleRuleIR& rule,
+    bool isDefaultRule,
     std::vector<RankedEntry>& scratch
 ) const {
     for (const auto& entry : rule.entries) {
-        const uint32_t rank = entry.isImportant ? rule.importantComplexity : rule.complexity;
+        uint32_t rank = entry.isImportant ? rule.importantComplexity : rule.complexity;
+        if (isDefaultRule) {
+            rank = 0;
+        } else if (rank == 0) {
+            // Ensure class rules always strictly outrank default component styles
+            rank = 1;
+        }
         bool found = false;
         for (auto& existing : scratch) {
             if (existing.propId == entry.propId) {
@@ -132,6 +148,42 @@ void StyleCompiler::applyRuleEntries(
         if (!found) {
             scratch.push_back(RankedEntry{entry.propId, rank, &entry.value});
         }
+    }
+}
+
+void StyleCompiler::postProcessRNStyles(ResolvedStyleList& props) const {
+    double resolvedFontSize = 14.0; // React Native default fontSize
+    bool hasBorderStyle = false;
+    bool hasBorderColor = false;
+    ResolvedProp* lineHeightProp = nullptr;
+
+    for (auto& p : props) {
+        if (p.propId == propFontSize_ && p.value.kind == ResolvedKind::Number) {
+            p.value.numberVal = std::max(0.0, p.value.numberVal);
+            resolvedFontSize = p.value.numberVal > 0.0 ? p.value.numberVal : 14.0;
+        } else if (p.propId == propOpacity_ && p.value.kind == ResolvedKind::Number) {
+            p.value.numberVal = std::clamp(p.value.numberVal, 0.0, 1.0);
+        } else if (p.propId == propLineHeight_ && p.value.kind == ResolvedKind::Number) {
+            lineHeightProp = &p;
+        } else if (p.propId == propBorderStyle_) {
+            hasBorderStyle = true;
+        } else if (p.propId == propBorderColor_) {
+            hasBorderColor = true;
+        }
+    }
+
+    // Resolve unitless CSS line-height multiplier (< 6) into RN absolute pixel height
+    if (lineHeightProp != nullptr) {
+        const double lh = std::max(0.0, lineHeightProp->value.numberVal);
+        lineHeightProp->value.numberVal = (lh > 0.0 && lh < 6.0) ? (lh * resolvedFontSize) : lh;
+    }
+
+    // Prevent invisible/crashing borders on Android when borderStyle is set without borderColor
+    if (hasBorderStyle && !hasBorderColor) {
+        ResolvedValue black{};
+        black.kind = ResolvedKind::Color;
+        black.u32Val = 0xFF000000;
+        props.push_back(ResolvedProp{propBorderColor_, black});
     }
 }
 
@@ -182,12 +234,12 @@ void StyleCompiler::evaluate(
             }
             depMask |= rDeps;
             if (matchesRule(rule, ctx, metrics, effectiveThemeId, effectiveRtl)) {
-                applyRuleEntries(rule, evalScratch_);
+                applyRuleEntries(rule, /*isDefaultRule=*/true, evalScratch_);
             }
         }
     }
 
-    // 2. Apply className rules in O(1) per classId
+    // 2. Apply className rules in O(1) per classId (rank >= 1)
     for (const SymbolId classId : classIds) {
         if (classId >= rulesByClass_.size()) {
             continue;
@@ -201,14 +253,14 @@ void StyleCompiler::evaluate(
             depMask |= rDeps;
 
             if (matchesRule(rule, ctx, metrics, effectiveThemeId, effectiveRtl)) {
-                applyRuleEntries(rule, evalScratch_);
+                applyRuleEntries(rule, /*isDefaultRule=*/false, evalScratch_);
             }
         }
     }
 
     // 3. Resolve values natively in C++ (vars, insets, vw/vh, rem, hairline)
     outResult.props.clear();
-    outResult.props.reserve(evalScratch_.size());
+    outResult.props.reserve(evalScratch_.size() + 1);
     for (const auto& item : evalScratch_) {
         outResult.props.push_back(ResolvedProp{
             item.propId,
@@ -216,7 +268,10 @@ void StyleCompiler::evaluate(
         });
     }
 
-    // Sort by propId for O(N) deterministic minimal diffing against previous commit
+    // 4. Deterministic RN post-processing & Yoga safety pass
+    postProcessRNStyles(outResult.props);
+
+    // 5. Sort by propId for O(N) deterministic minimal diffing against previous commit
     std::sort(
         outResult.props.begin(),
         outResult.props.end(),

@@ -26,6 +26,7 @@ public final class UniwindThemeTransitionManager: NSObject {
 
     private var lastTouchPoint: CGPoint = .zero
     private var hasTouchPoint: Bool = false
+    private weak var activeSnapshotView: UIView?
 
     @objc public func recordTouchPoint(_ point: CGPoint) {
         lastTouchPoint = point
@@ -49,6 +50,14 @@ public final class UniwindThemeTransitionManager: NSObject {
         commitBlock: @escaping () -> Void
     ) {
         let execute = {
+            // Cancel any in-flight transition overlay so rapid double-taps never snapshot a half-masked view
+            if let existing = self.activeSnapshotView {
+                existing.layer.removeAllAnimations()
+                existing.layer.mask?.removeAllAnimations()
+                existing.removeFromSuperview()
+                self.activeSnapshotView = nil
+            }
+
             guard preset != .none, let window = Self.activeKeyWindow() else {
                 commitBlock()
                 return
@@ -62,6 +71,7 @@ public final class UniwindThemeTransitionManager: NSObject {
             snapshotView.frame = window.bounds
             snapshotView.isUserInteractionEnabled = false
             window.addSubview(snapshotView)
+            self.activeSnapshotView = snapshotView
 
             // 2. Commit new theme directly into C++ Fabric ShadowTree underneath
             commitBlock()

@@ -280,6 +280,7 @@ enum class ResolvedKind : uint8_t {
     String,
     Percent,
     Bool,
+    Unset, // Explicitly resets a previously applied prop to Fabric/Yoga default
 };
 
 struct ResolvedValue {
@@ -287,6 +288,12 @@ struct ResolvedValue {
     double numberVal = 0.0;
     uint32_t u32Val = 0;
     bool boolVal = false;
+
+    static ResolvedValue unset() noexcept {
+        ResolvedValue v{};
+        v.kind = ResolvedKind::Unset;
+        return v;
+    }
 
     bool operator==(const ResolvedValue& o) const {
         if (kind != o.kind) return false;
@@ -299,6 +306,8 @@ struct ResolvedValue {
                 return u32Val == o.u32Val;
             case ResolvedKind::Bool:
                 return boolVal == o.boolVal;
+            case ResolvedKind::Unset:
+                return true;
         }
         return false;
     }

@@ -92,7 +92,31 @@ void ShadowTreeEngine::unmountNode(ShadowTag tag) {
         }
     }
     if (wasGroup) {
-        groupChildren_.erase(tag);
+        auto git = groupChildren_.find(tag);
+        if (git != groupChildren_.end()) {
+            std::vector<ShadowMutation> resetBatch;
+            for (ShadowTag childTag : git->second) {
+                auto cit = tagToIndex_.find(childTag);
+                if (cit == tagToIndex_.end()) continue;
+                auto& child = bindings_[cit->second];
+                child.parentGroupTag = 0;
+                if (child.groupMask != GroupStateNone) {
+                    child.groupMask = GroupStateNone;
+                    if (!child.isFrozen) {
+                        ShadowMutation mut{};
+                        if (computeNodeDiff(child, mut)) {
+                            resetBatch.push_back(std::move(mut));
+                        }
+                    } else {
+                        child.appliedEpoch = 0;
+                    }
+                }
+            }
+            groupChildren_.erase(git);
+            if (!resetBatch.empty()) {
+                flushMutations(resetBatch);
+            }
+        }
     }
 
     // O(1) swap-and-pop removal from contiguous bindings_ array
@@ -114,6 +138,12 @@ void ShadowTreeEngine::updateNodeClassName(ShadowTag tag, std::string_view class
 
     auto& binding = bindings_[it->second];
     binding.classListHash = compiler_.tokenizeClassName(className, binding.classIds);
+
+    if (binding.isFrozen) {
+        binding.appliedEpoch = 0; // Force synchronous flush on unfreeze
+        diagnostics_.record(DiagnosticEventKind::FrozenDefer, tag, 1, 0, DepAll);
+        return;
+    }
 
     ShadowMutation mut{};
     if (computeNodeDiff(binding, mut)) {
@@ -486,6 +516,10 @@ bool ShadowTreeEngine::computeNodeDiff(ShadowNodeBinding& binding, ShadowMutatio
     size_t i = 0, j = 0;
     while (i < prev.size() && j < next.size()) {
         if (prev[i].propId < next[j].propId) {
+            // Prop was removed (e.g. group-active released, responsive breakpoint left, theme rule inactive)
+            if (binding.reanimatedOwnedProps.find(prev[i].propId) == binding.reanimatedOwnedProps.end()) {
+                outMutation.changedProps.push_back(ResolvedProp{prev[i].propId, ResolvedValue::unset()});
+            }
             ++i;
         } else if (next[j].propId < prev[i].propId) {
             if (binding.reanimatedOwnedProps.find(next[j].propId) == binding.reanimatedOwnedProps.end()) {
@@ -501,6 +535,12 @@ bool ShadowTreeEngine::computeNodeDiff(ShadowNodeBinding& binding, ShadowMutatio
             ++i;
             ++j;
         }
+    }
+    while (i < prev.size()) {
+        if (binding.reanimatedOwnedProps.find(prev[i].propId) == binding.reanimatedOwnedProps.end()) {
+            outMutation.changedProps.push_back(ResolvedProp{prev[i].propId, ResolvedValue::unset()});
+        }
+        ++i;
     }
     while (j < next.size()) {
         if (binding.reanimatedOwnedProps.find(next[j].propId) == binding.reanimatedOwnedProps.end()) {

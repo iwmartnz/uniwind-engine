@@ -33,6 +33,9 @@ folly::dynamic resolvedPropsToDynamic(
             case ResolvedKind::Bool:
                 obj[key] = p.value.boolVal;
                 break;
+            case ResolvedKind::Unset:
+                obj[key] = nullptr;
+                break;
         }
     }
     return obj;

@@ -53,6 +53,10 @@ public:
         return nullptr;
     }
 
+    static double sanitizeFinite(double v) noexcept {
+        return std::isfinite(v) ? v : 0.0;
+    }
+
     ResolvedValue evaluate(
         const StyleValue& sv,
         const RuntimeMetrics& metrics,
@@ -64,7 +68,7 @@ public:
         switch (sv.kind) {
             case ValueKind::Number:
                 out.kind = ResolvedKind::Number;
-                out.numberVal = sv.numberVal;
+                out.numberVal = sanitizeFinite(sv.numberVal);
                 return out;
 
             case ValueKind::Color:
@@ -79,7 +83,7 @@ public:
 
             case ValueKind::Percent:
                 out.kind = ResolvedKind::Percent;
-                out.numberVal = sv.numberVal;
+                out.numberVal = sanitizeFinite(sv.numberVal);
                 return out;
 
             case ValueKind::Bool:
@@ -97,28 +101,28 @@ public:
                     case InsetEdge::ImeBottom: edgeVal = metrics.insets.imeBottom; break;
                 }
                 out.kind = ResolvedKind::Number;
-                out.numberVal = edgeVal * sv.numberVal + sv.offsetVal;
+                out.numberVal = std::max(0.0, sanitizeFinite(edgeVal * sv.numberVal + sv.offsetVal));
                 return out;
             }
 
             case ValueKind::ViewportW:
                 out.kind = ResolvedKind::Number;
-                out.numberVal = metrics.screenWidth * (sv.numberVal / 100.0);
+                out.numberVal = std::max(0.0, sanitizeFinite(metrics.screenWidth * (sv.numberVal / 100.0)));
                 return out;
 
             case ValueKind::ViewportH:
                 out.kind = ResolvedKind::Number;
-                out.numberVal = metrics.screenHeight * (sv.numberVal / 100.0);
+                out.numberVal = std::max(0.0, sanitizeFinite(metrics.screenHeight * (sv.numberVal / 100.0)));
                 return out;
 
             case ValueKind::Rem:
                 out.kind = ResolvedKind::Number;
-                out.numberVal = sv.numberVal * metrics.remBase * (sv.flag ? metrics.fontScale : 1.0);
+                out.numberVal = sanitizeFinite(sv.numberVal * metrics.remBase * (sv.flag ? metrics.fontScale : 1.0));
                 return out;
 
             case ValueKind::Hairline:
                 out.kind = ResolvedKind::Number;
-                out.numberVal = metrics.hairlineWidth * sv.numberVal;
+                out.numberVal = std::max(0.0, sanitizeFinite(metrics.hairlineWidth * sv.numberVal));
                 return out;
 
             case ValueKind::VarRef: {
@@ -133,7 +137,7 @@ public:
                     return out;
                 }
                 out.kind = ResolvedKind::Number;
-                out.numberVal = sv.numberVal;
+                out.numberVal = sanitizeFinite(sv.numberVal);
                 return out;
             }
         }

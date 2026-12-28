@@ -30,6 +30,24 @@ object ThemeTransitionManager {
     @Volatile var lastTapY: Float = -1f
     @Volatile var hasTapOrigin: Boolean = false
 
+    private var activeOverlay: View? = null
+    private var activeAnimator: Animator? = null
+    private var activeBitmap: Bitmap? = null
+
+    private fun cancelActiveTransition(decor: ViewGroup?) {
+        activeAnimator?.cancel()
+        activeAnimator = null
+        activeOverlay?.let { overlay ->
+            overlay.animate().cancel()
+            decor?.removeView(overlay)
+        }
+        activeOverlay = null
+        activeBitmap?.let { bmp ->
+            if (!bmp.isRecycled) bmp.recycle()
+        }
+        activeBitmap = null
+    }
+
     fun recordTap(x: Float, y: Float) {
         lastTapX = x
         lastTapY = y
@@ -46,18 +64,15 @@ object ThemeTransitionManager {
         commitStyles: () -> Unit
     ) {
         activity.runOnUiThread {
-            if (preset == 0) {
-                commitStyles()
-                return@runOnUiThread
-            }
-
             val decor = activity.window?.decorView as? ViewGroup
-            if (decor == null || decor.width <= 0 || decor.height <= 0) {
+            cancelActiveTransition(decor)
+
+            if (preset == 0 || decor == null || decor.width <= 0 || decor.height <= 0) {
                 commitStyles()
                 return@runOnUiThread
             }
 
-            // 1. Capture hardware-compatible snapshot of current theme
+            // 1. Capture snapshot of current theme before mutating ShadowTree
             val snapshot = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(snapshot)
             decor.draw(canvas)
@@ -68,13 +83,22 @@ object ThemeTransitionManager {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             decor.addView(overlay)
+            activeOverlay = overlay
+            activeBitmap = snapshot
 
             // 2. Commit new theme directly into C++ ShadowTree underneath
             commitStyles()
 
             val cleanup = {
+                if (activeOverlay === overlay) {
+                    activeOverlay = null
+                    activeAnimator = null
+                    activeBitmap = null
+                }
                 decor.removeView(overlay)
-                snapshot.recycle()
+                if (!snapshot.isRecycled) {
+                    snapshot.recycle()
+                }
             }
 
             val dur = durationMs.toLong().coerceAtLeast(16L)
