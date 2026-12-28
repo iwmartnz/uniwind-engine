@@ -1,0 +1,21 @@
+{
+    "$schema": "https://nitro.margelo.com/nitro.schema.json",
+    "cxxNamespace": ["uniwind", "engine"],
+    "ios": {
+        "iosModuleName": "UniwindEngine"
+    },
+    "android": {
+        "androidNamespace": ["com", "uniwind", "engine"],
+        "androidCxxLibName": "uniwind_engine"
+    },
+    "autolinking": {
+        "UniwindEngine": {
+            "cpp": "HybridUniwindEngine"
+        }
+    },
+    "ignorePaths": [
+        "build",
+        "cpp/tests",
+        "node_modules"
+    ]
+}

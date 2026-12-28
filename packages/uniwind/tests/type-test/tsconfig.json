@@ -1,0 +1,14 @@
+{
+    "extends": "../../tsconfig.json",
+    "compilerOptions": {
+        "noEmit": true,
+        "rootDir": ".",
+        "paths": {
+            "uniwind": ["../../dist/module/index.d.ts"]
+        }
+    },
+    "include": [
+        "setup.d.ts",
+        "*.ts"
+    ]
+}

@@ -1,0 +1,33 @@
+{
+    "name": "uniwind-expo-example",
+    "version": "1.0.0",
+    "main": "index.ts",
+    "scripts": {
+        "start": "expo start -c",
+        "dev": "expo start -c",
+        "android": "expo start --android",
+        "ios": "expo start --ios",
+        "web": "expo start --web",
+        "eas-build-post-install": "bun run --cwd ../../packages/uniwind build"
+    },
+    "dependencies": {
+        "@expo/metro-runtime": "58.0.15",
+        "expo": "catalog:",
+        "expo-splash-screen": "58.0.11",
+        "expo-status-bar": "58.0.4",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "react-native": "catalog:",
+        "react-native-web": "catalog:",
+        "tailwindcss": "catalog:",
+        "@internal/uniwind-engine": "workspace:*",
+        "uniwind": "workspace:*"
+    },
+    "devDependencies": {
+        "@babel/core": "7.29.7",
+        "@types/react": "catalog:",
+        "tailwindcss": "catalog:",
+        "typescript": "catalog:"
+    },
+    "private": true
+}

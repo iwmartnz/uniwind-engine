@@ -1,0 +1,143 @@
+{
+    "private": false,
+    "name": "uniwind",
+    "version": "1.14.1",
+    "description": "The fastest Tailwind bindings for React Native",
+    "homepage": "https://uniwind.dev",
+    "author": "Unistack",
+    "type": "module",
+    "bin": {
+        "uniwind": "./dist/cli/index.mjs"
+    },
+    "repository": "https://github.com/uni-stack/uniwind",
+    "sideEffects": false,
+    "scripts": {
+        "precommit": "bun lint",
+        "build": "unbuild",
+        "check:typescript": "tsc --noEmit",
+        "check:typescript:test": "tsc --project tsconfig.test.json --noEmit",
+        "lint": "oxlint src",
+        "lint:fix": "oxlint src --fix",
+        "format": "dprint fmt",
+        "prepublishOnly": "bun run build",
+        "circular:check": "dpdm --no-warning --no-tree -T --exit-code circular:1 'src/**/*.ts' 'src/**/*.tsx'",
+        "test:native": "jest --config jest.config.native.js",
+        "test:web": "vitest run --config vitest.config.ts",
+        "test:types": "tsc --project tests/type-test/tsconfig.json",
+        "test:e2e": "bun --bun playwright test",
+        "release": "release-it"
+    },
+    "keywords": [
+        "unistyles",
+        "react-native-unistyles",
+        "react-native",
+        "react",
+        "native",
+        "tailwind",
+        "tailwindcss",
+        "theme",
+        "style"
+    ],
+    "license": "MIT",
+    "style": "./uniwind.css",
+    "source": "src/index",
+    "main": "./dist/common/index.js",
+    "react-native": "./src/index.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/module/index.d.ts",
+            "style": "./uniwind.css",
+            "browser": "./dist/module/index.js",
+            "react-native": "./src/index.ts",
+            "import": "./dist/module/index.js",
+            "default": "./dist/common/index.js"
+        },
+        "./components": {
+            "types": "./no-types.d.ts",
+            "browser": "./dist/module/components/web/index.js",
+            "react-native": "./src/components/index.ts",
+            "import": "./dist/module/components/web/index.js",
+            "default": "./dist/common/components/web/index.js"
+        },
+        "./components/*": {
+            "types": "./no-types.d.ts",
+            "browser": "./dist/module/components/web/*.js",
+            "react-native": "./src/components/native/*.tsx",
+            "import": "./dist/module/components/web/*.js",
+            "default": "./dist/common/components/web/*.js"
+        },
+        "./metro": {
+            "types": "./dist/metro/index.d.ts",
+            "default": "./dist/metro/index.cjs"
+        },
+        "./vite": {
+            "types": "./dist/vite/index.d.ts",
+            "import": "./dist/vite/index.mjs",
+            "default": "./dist/vite/index.cjs"
+        },
+        "./types": "./types.d.ts",
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "src",
+        "dist",
+        "metro",
+        "vite",
+        "uniwind.css",
+        "no-types.d.ts",
+        "types.d.ts",
+        "readme.md",
+        "LICENSE"
+    ],
+    "dependencies": {
+        "@internal/uniwind-engine": "workspace:*",
+        "@tailwindcss/node": "4.3.3",
+        "@tailwindcss/oxide": "4.3.3",
+        "culori": "4.0.2",
+        "lightningcss": "1.30.1"
+    },
+    "peerDependencies": {
+        "react": ">=19.0.0",
+        "react-native": ">=0.81.0",
+        "tailwindcss": ">=4",
+        "metro": "*",
+        "metro-cache": "*",
+        "@expo/metro-config": "*",
+        "metro-transform-worker": "*"
+    },
+    "peerDependenciesMeta": {
+        "@expo/metro-config": {
+            "optional": true
+        },
+        "metro-transform-worker": {
+            "optional": true
+        }
+    },
+    "devDependencies": {
+        "@playwright/test": "1.64.1",
+        "@react-native/babel-preset": "0.88.0",
+        "@react-native/jest-preset": "0.88.0",
+        "@testing-library/jest-dom": "7.0.1",
+        "@testing-library/jest-native": "5.4.3",
+        "@testing-library/react": "16.3.3",
+        "@testing-library/react-native": "13.3.3",
+        "@types/bun": "catalog:",
+        "@types/culori": "4.0.1",
+        "@types/jest": "30.0.0",
+        "@types/react": "catalog:",
+        "babel-plugin-react-compiler": "1.0.0",
+        "dpdm": "4.3.0",
+        "git-cliff": "2.14.2",
+        "jest": "30.5.2",
+        "jsdom": "30.1.1",
+        "metro": "0.87.1",
+        "prettier": "3.9.10",
+        "react-native-web": "catalog:",
+        "react-test-renderer": "19.3.0",
+        "release-it": "21.1.0",
+        "typescript": "catalog:",
+        "unbuild": "3.6.1",
+        "vite": "catalog:",
+        "vitest": "5.0.5"
+    }
+}

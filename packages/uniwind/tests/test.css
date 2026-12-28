@@ -1,0 +1,128 @@
+@import "tailwindcss";
+@import "uniwind";
+
+:root {
+  --foo: 120 50% 50%;
+  --bar: 0.7 0.1 141;
+  --hue: 141;
+  --alpha: 0.5;
+  --my-gradient: linear-gradient(90deg, var(--color-foo) 0%, var(--color-bar) 100%);
+}
+
+@theme {
+  --color-system-label: platform-color(label, ?android:attr/textColorPrimary, #000000);
+  --color-foo: hsl(var(--foo));
+  --color-bar: oklch(var(--bar));
+  --color-baz: oklch(0.7 0.1 var(--hue));
+  --color-percent: oklch(70% 0.1 var(--hue));
+  --color-hue-var: hsl(var(--hue) 50% 50%);
+  --color-slash: oklch(0.7 0.1 var(--hue) / 0.5);
+  --color-slash-var: oklch(0.7 0.1 var(--hue) / var(--alpha));
+  --color-nested: oklch(0.7 0.1 var(--missing-a, var(--missing-b, 141)));
+  --spacing-test: 123px;
+  --color-background: unset;
+  --color-p3: color(display-p3 1 0.84 0.04);
+  --color-foreground: var(--app-foreground);
+}
+
+@layer theme {
+    :root {
+        @variant dark {
+            --color-background: black;
+            --app-foreground: white;
+        }
+
+        @variant light {
+            --color-background: white;
+            --app-foreground: black;
+        }
+    }
+}
+
+@utility multiple-transform {
+  transform: translateX(10px) translateY(10px);
+}
+
+/* Verify if this doesn't get transformed to flex: 1 */
+@utility flex-1-custom {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0%;
+}
+
+@utility var-cascade-after {
+  color: var(--inline-after);
+  --inline-after: #123456;
+}
+
+.media-query-boundaries {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+@media (width > 390px) {
+  .media-query-boundaries {
+    top: 1px;
+  }
+}
+
+@media (width >= 390px) {
+  .media-query-boundaries {
+    right: 1px;
+  }
+}
+
+@media (width < 390px) {
+  .media-query-boundaries {
+    bottom: 1px;
+  }
+}
+
+@media (width <= 390px) {
+  .media-query-boundaries {
+    left: 1px;
+  }
+}
+
+/* Platform variants are emitted by tailwind as one @media ios/android block
+   containing every matching utility. */
+@media ios {
+  .ios-block-first {
+    padding-top: 1px;
+  }
+
+  .ios-block-second {
+    padding-top: 2px;
+  }
+}
+
+@media android {
+  .android-block-first {
+    padding-top: 3px;
+  }
+
+  .android-block-second {
+    padding-top: 8px;
+  }
+}
+
+/* Width breakpoints group their utilities into a shared block too. */
+@media (width >= 500px) {
+  .wide-block-first {
+    padding-top: 4px;
+  }
+
+  .wide-block-second {
+    padding-top: 5px;
+  }
+}
+
+/* Media rules can also be nested inside the class rule itself. */
+.nested-mq {
+  padding-top: 6px;
+  @media (width >= 500px) {
+    padding-top: 7px;
+  }
+}

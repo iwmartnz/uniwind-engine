@@ -1,0 +1,10 @@
+#ifdef __OBJC__
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
+#import <CoreImage/CoreImage.h>
+#endif
+
+#ifdef __cplusplus
+#include "uniwind_pch.hpp"
+#endif

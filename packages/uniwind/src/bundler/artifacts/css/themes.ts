@@ -1,0 +1,141 @@
+import { compile } from '@tailwindcss/node'
+import fs from 'fs'
+import { transform } from 'lightningcss'
+import type { ImportDependency } from 'lightningcss'
+import path from 'path'
+
+const readFileSafe = (filePath: string) => {
+    try {
+        return fs.readFileSync(filePath, 'utf-8')
+    } catch {
+        return null
+    }
+}
+
+const isExcludedDependency = (url: string) =>
+    [
+        url.includes('node_modules/tailwindcss'),
+        url.includes('node_modules/@tailwindcss'),
+        url.includes('node_modules/uniwind'),
+    ].some(Boolean)
+
+// Strips Tailwind's `source()`, `prefix()` and `theme()` @import options, which Lightning CSS can't parse
+const QUOTED_OR_COMMENT = `/\\*[\\s\\S]*?\\*/|"[^"]*"|'[^']*'`
+const importRuleRegex = new RegExp(`@import(?:${QUOTED_OR_COMMENT}|[^;"'])+;`, 'g')
+const importOptionRegex = new RegExp(`(${QUOTED_OR_COMMENT})|\\s+(?:source|prefix|theme)\\((?:${QUOTED_OR_COMMENT}|[^)"'])*\\)`, 'g')
+
+const stripTailwindImportOptions = (css: string) =>
+    css.replace(importRuleRegex, rule => rule.replace(importOptionRegex, (_, kept?: string) => kept ?? ''))
+
+export const generateCSSForThemes = async (themes: Array<string>, input: string) => {
+    const variables = new Set<string>()
+
+    const findVariantsRec = async (cssPath: string) => {
+        const css = readFileSafe(cssPath)
+
+        if (css === null) {
+            return
+        }
+
+        const { dependencies } = transform({
+            code: Buffer.from(stripTailwindImportOptions(css)),
+            filename: 'uniwind.css',
+            analyzeDependencies: true,
+            visitor: {
+                Rule: rule => {
+                    if (rule.type === 'unknown' && rule.value.name === 'variant') {
+                        const [firstPrelude] = rule.value.prelude
+
+                        if (
+                            firstPrelude?.type !== 'token'
+                            || firstPrelude.value.type !== 'ident'
+                            || firstPrelude.value.value !== themes[0]
+                        ) {
+                            return
+                        }
+
+                        rule.value.block?.forEach(block => {
+                            if (block.type === 'dashed-ident') {
+                                variables.add(block.value)
+                            }
+                        })
+                    }
+                },
+            },
+        })
+
+        if (!Array.isArray(dependencies)) {
+            return
+        }
+
+        const importUrls = new Set<string>()
+        const importsCSS = dependencies
+            .filter((dependency): dependency is ImportDependency => {
+                if (dependency.type !== 'import') {
+                    return false
+                }
+
+                if (dependency.url.startsWith('.')) {
+                    importUrls.add(path.resolve(path.dirname(cssPath), dependency.url))
+
+                    return false
+                }
+
+                return !isExcludedDependency(dependency.url)
+            })
+            .map(dependency => `@import "${dependency.url}";`).join('\n')
+
+        await compile(importsCSS, {
+            base: path.resolve(path.dirname(cssPath)),
+            onDependency: dependency => {
+                if (isExcludedDependency(dependency)) {
+                    return
+                }
+
+                importUrls.add(dependency)
+            },
+        })
+
+        for (const filePath of importUrls) {
+            await findVariantsRec(filePath)
+        }
+    }
+
+    await findVariantsRec(input)
+
+    const variablesCSS = variables.size > 0
+        ? [
+            '',
+            '@theme default reference {',
+            ...Array.from(variables, variable => `    ${variable}: unset;`),
+            '}',
+        ]
+        : []
+    const uniwindCSS = [
+        ...themes.map(theme => {
+            const notOtherThemes = themes.map(t => `.${t}, .${t} *`)
+
+            if (theme === 'dark' || theme === 'light') {
+                return [
+                    `@custom-variant ${theme} {`,
+                    `   &:where(.${theme}, .${theme} *) {`,
+                    '       @slot;',
+                    '   }',
+                    '',
+                    `   @media (prefers-color-scheme: ${theme}) {`,
+                    `       &:not(:where(${notOtherThemes.join(', ')})) {`,
+                    '           @slot;',
+                    '       }',
+                    '   }',
+                    '}',
+                    '',
+                ].join('\n')
+            }
+
+            return `@custom-variant ${theme} (&:where(.${theme}, .${theme} *));`
+        }),
+        ...variablesCSS,
+    ].join('\n')
+
+    return uniwindCSS
+}
